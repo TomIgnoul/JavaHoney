@@ -5,6 +5,8 @@ import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.codec.LineBasedFrameDecoder;
+import io.netty.handler.codec.string.StringDecoder;
 import io.netty.handler.codec.string.StringEncoder;
 
 public class TelnetServer {
@@ -17,8 +19,10 @@ public class TelnetServer {
                     .childHandler(new ChannelInitializer<SocketChannel>() {
                         @Override
                         protected void initChannel(SocketChannel ch) {
-                            ch.pipeline().addLast(new StringEncoder()); // lets you write Strings
-                            ch.pipeline().addLast(new HoneyHandler()); // YOUR handler
+                            ch.pipeline().addLast(new LineBasedFrameDecoder(256));
+                            ch.pipeline().addLast(new StringDecoder());
+                            ch.pipeline().addLast(new StringEncoder());
+                            ch.pipeline().addLast(new HoneyHandler());
                         }
                     });
             ChannelFuture f = b.bind(2323).sync();
