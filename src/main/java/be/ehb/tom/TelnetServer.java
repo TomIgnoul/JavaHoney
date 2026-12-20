@@ -13,6 +13,7 @@ public class TelnetServer {
     static void main(String[] args) throws InterruptedException {
         EventLoopGroup group = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
         try {
+            AttemptStore store = new AttemptStore();
             ServerBootstrap b = new ServerBootstrap();
             b.group(group)
                     .channel(NioServerSocketChannel.class)
@@ -22,7 +23,7 @@ public class TelnetServer {
                             ch.pipeline().addLast(new LineBasedFrameDecoder(256));
                             ch.pipeline().addLast(new StringDecoder());
                             ch.pipeline().addLast(new StringEncoder());
-                            ch.pipeline().addLast(new HoneyHandler());
+                            ch.pipeline().addLast(new HoneyHandler(store));
                         }
                     });
             ChannelFuture f = b.bind(2323).sync();
