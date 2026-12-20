@@ -15,6 +15,7 @@ public class TelnetServer {
         try {
             AttemptStore store = new AttemptStore();
             ServerBootstrap b = new ServerBootstrap();
+            PasswordScorer scorer = new PasswordScorer();
             b.group(group)
                     .channel(NioServerSocketChannel.class)
                     .childHandler(new ChannelInitializer<SocketChannel>() {
@@ -23,7 +24,7 @@ public class TelnetServer {
                             ch.pipeline().addLast(new LineBasedFrameDecoder(256));
                             ch.pipeline().addLast(new StringDecoder());
                             ch.pipeline().addLast(new StringEncoder());
-                            ch.pipeline().addLast(new HoneyHandler(store));
+                            ch.pipeline().addLast(new HoneyHandler(store, scorer));
                         }
                     });
             ChannelFuture f = b.bind(2323).sync();

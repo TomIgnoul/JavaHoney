@@ -1,5 +1,6 @@
 package be.ehb.tom;
 
+import com.nulabinc.zxcvbn.Strength;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -12,13 +13,14 @@ public class HoneyHandler extends ChannelInboundHandlerAdapter {
     private enum State { WAITING_USERNAME, WAITING_PASSWORD }
     private State state = State.WAITING_USERNAME;
     private String username;
-    private String password;
     private final AttemptStore store;
+    private final PasswordScorer scorer;
     private static final byte[] WILL_ECHO = { (byte) 255, (byte) 251, 1 };
     private static final byte[] WONT_ECHO = { (byte) 255, (byte) 252, 1 };
 
-    public HoneyHandler(AttemptStore store) {
+    public HoneyHandler(AttemptStore store, PasswordScorer scorer) {
         this.store = store;
+        this.scorer = scorer;
     }
 
     @Override
@@ -42,6 +44,7 @@ public class HoneyHandler extends ChannelInboundHandlerAdapter {
         String ip =  ctx.channel().remoteAddress().toString();
 
 
+
         switch (state ){
             case State.WAITING_USERNAME:
                 username = line;
@@ -50,12 +53,15 @@ public class HoneyHandler extends ChannelInboundHandlerAdapter {
                 state = State.WAITING_PASSWORD;
                 break;
             case State.WAITING_PASSWORD:
-                LoginAttempt loginAttempt = new LoginAttempt(Instant.now(), ip, username, line);
+                Strength strength = scorer.measure(line);
+                String crackTime = strength.getCrackTimesDisplay().getOnlineNoThrottling10perSecond();
+                LoginAttempt loginAttempt = new LoginAttempt(Instant.now(), ip, username, line, strength.getScore(), crackTime );
                 store.add(loginAttempt);
                 //Troubleshoot:
                 System.out.println("Captured: " + loginAttempt);
                 ctx.executor().schedule(() -> {
-                    ctx.writeAndFlush("Login incorrect\r\nlogin: ");
+                    ctx.writeAndFlush(Unpooled.wrappedBuffer(WONT_ECHO));
+                    ctx.writeAndFlush("\r\nLogin incorrect\r\nlogin: ");
                     state = State.WAITING_USERNAME;
                 }, 3, TimeUnit.SECONDS);
                 break;
