@@ -12,6 +12,7 @@ public class ZxcvbnDemo {
 
         for (String password : passwords) {
             Strength strength = zxcvbn.measure(password);
+            System.out.println(strength);
             System.out.println(password
                     + " | score: " + strength.getScore()
                     + " | crack time: " + strength.getCrackTimesDisplay().getOnlineNoThrottling10perSecond()
