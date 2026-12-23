@@ -9,13 +9,29 @@ import io.netty.handler.codec.LineBasedFrameDecoder;
 import io.netty.handler.codec.string.StringDecoder;
 import io.netty.handler.codec.string.StringEncoder;
 
+import java.io.IOException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
 public class TelnetServer {
     static void main(String[] args) throws InterruptedException {
         EventLoopGroup group = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
+        ScheduledExecutorService reportScheduler = Executors.newSingleThreadScheduledExecutor();
         try {
             AttemptStore store = new AttemptStore();
-            ServerBootstrap b = new ServerBootstrap();
             PasswordScorer scorer = new PasswordScorer();
+
+            reportScheduler.scheduleAtFixedRate(() -> {
+                try {
+                    ExcelReport.write(store.getAll(), "javahoney-report.xlsx");
+                    System.out.println("Report written: " + store.getAll().size() + " attempts");
+                } catch (IOException e) {
+                    System.out.println("Could not write report: " + e.getMessage());
+                }
+            }, 60, 60, TimeUnit.SECONDS);
+
+            ServerBootstrap b = new ServerBootstrap();
             b.group(group)
                     .channel(NioServerSocketChannel.class)
                     .childHandler(new ChannelInitializer<SocketChannel>() {
@@ -32,6 +48,7 @@ public class TelnetServer {
             f.channel().closeFuture().sync();
         } finally {
             group.shutdownGracefully();
+            reportScheduler.shutdown();
         }
     }
 }
