@@ -10,13 +10,16 @@ import java.util.concurrent.TimeUnit;
 
 public class HoneyHandler extends ChannelInboundHandlerAdapter {
 
-    private enum State { WAITING_USERNAME, WAITING_PASSWORD }
+    private enum State { WAITING_USERNAME, WAITING_PASSWORD, DELAY }
+
     private State state = State.WAITING_USERNAME;
     private String username;
     private final AttemptStore store;
     private final PasswordScorer scorer;
     private static final byte[] WILL_ECHO = { (byte) 255, (byte) 251, 1 };
     private static final byte[] WONT_ECHO = { (byte) 255, (byte) 252, 1 };
+    private static final String PROMPT = "srv-web01 login: ";
+
 
     public HoneyHandler(AttemptStore store, PasswordScorer scorer) {
         this.store = store;
@@ -28,7 +31,7 @@ public class HoneyHandler extends ChannelInboundHandlerAdapter {
         System.out.println("NotAHacker arrived ");
         System.out.println("ID: " + ctx.channel().id());
         System.out.println("Remote IP: " + ctx.channel().remoteAddress());
-        ctx.writeAndFlush("Login: ");
+        ctx.writeAndFlush("Ubuntu 22.04.4 LTS\r\n" + PROMPT);
 
     }
 
@@ -47,23 +50,32 @@ public class HoneyHandler extends ChannelInboundHandlerAdapter {
 
         switch (state ){
             case State.WAITING_USERNAME:
+                if (line.isBlank()) {
+                    ctx.writeAndFlush((PROMPT));
+                    break;
+                }
                 username = line;
                 ctx.writeAndFlush("Password: ");
                 ctx.writeAndFlush(Unpooled.wrappedBuffer(WILL_ECHO));
                 state = State.WAITING_PASSWORD;
                 break;
+
             case State.WAITING_PASSWORD:
                 Strength strength = scorer.measure(line);
                 String crackTime = strength.getCrackTimesDisplay().getOnlineNoThrottling10perSecond();
                 LoginAttempt loginAttempt = new LoginAttempt(Instant.now(), ip, username, line, strength.getScore(), crackTime );
                 store.add(loginAttempt);
+                state = State.DELAY;
                 //Troubleshoot:
-                System.out.println("Captured: " + loginAttempt);
+                //System.out.println("Captured: " + loginAttempt);
                 ctx.executor().schedule(() -> {
                     ctx.writeAndFlush(Unpooled.wrappedBuffer(WONT_ECHO));
-                    ctx.writeAndFlush("\r\nLogin incorrect\r\nlogin: ");
+                    ctx.writeAndFlush("\r\n\r\nLogin incorrect\r\n" + PROMPT);
                     state = State.WAITING_USERNAME;
                 }, 3, TimeUnit.SECONDS);
+                break;
+
+            case DELAY:
                 break;
 
         }
